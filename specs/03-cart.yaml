@@ -1,0 +1,391 @@
+openapi: 3.0.3
+info:
+  title: Book Store - Shopping Cart API
+  description: |
+    Independent API specification for Shopping Cart and Cart Item Operations.
+  version: 1.0.0
+  contact:
+    name: Book Store API Support
+    email: support@bookworm.example.com
+
+servers:
+  - url: https://api.bookworm.example.com/v1
+    description: Production Server
+  - url: http://localhost:8080/v1
+    description: Local Development Server
+
+tags:
+  - name: Cart
+    description: Shopping cart and cart item management
+
+paths:
+  /cart:
+    get:
+      tags:
+        - Cart
+      summary: View active user shopping cart
+      description: Retrieves the current user's active shopping cart along with all cart items and computed subtotal.
+      operationId: getCart
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Active cart details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    delete:
+      tags:
+        - Cart
+      summary: Clear all items from the cart
+      operationId: clearCart
+      security:
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Cart cleared successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /cart/items:
+    post:
+      tags:
+        - Cart
+      summary: Add book to cart
+      description: Adds a specified quantity of a book into the current user's cart. If the item already exists, updates the quantity.
+      operationId: addItemToCart
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddToCartRequest'
+      responses:
+        '200':
+          description: Book added/updated in cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '400':
+          description: Invalid request or insufficient book stock
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          description: Book not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cart/items/{itemId}:
+    put:
+      tags:
+        - Cart
+      summary: Update cart item quantity
+      operationId: updateCartItemQuantity
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          description: CartItem ID
+          schema:
+            type: integer
+            example: 10
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCartItemRequest'
+      responses:
+        '200':
+          description: Cart item quantity updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '400':
+          description: Invalid quantity or insufficient stock
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          description: Cart item not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+        - Cart
+      summary: Remove an item from the cart
+      operationId: removeCartItem
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          description: CartItem ID
+          schema:
+            type: integer
+            example: 10
+      responses:
+        '200':
+          description: Cart item removed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Enter JWT Bearer token for authorized requests
+
+  responses:
+    BadRequestError:
+      description: Bad Request - Validation error or malformed payload
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnauthorizedError:
+      description: Unauthorized - Authentication token missing or invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ForbiddenError:
+      description: Forbidden - Insufficient permissions for this action
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFoundError:
+      description: Not Found - Requested resource does not exist
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    Cart:
+      type: object
+      description: Cart entity
+      properties:
+        id:
+          type: integer
+          example: 301
+        userId:
+          type: integer
+          example: 1
+        createdDate:
+          type: string
+          format: date-time
+          example: "2025-01-20T14:22:10Z"
+      required:
+        - id
+        - userId
+        - createdDate
+
+    CartItem:
+      type: object
+      description: Individual item in a shopping cart
+      properties:
+        id:
+          type: integer
+          example: 10
+        cartId:
+          type: integer
+          example: 301
+        bookId:
+          type: integer
+          example: 101
+        book:
+          $ref: '#/components/schemas/Book'
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+        itemPrice:
+          type: number
+          format: float
+          example: 399.00
+        subTotal:
+          type: number
+          format: float
+          example: 798.00
+      required:
+        - id
+        - cartId
+        - bookId
+        - quantity
+
+    CartResponse:
+      type: object
+      description: Full cart response including items and calculated totals
+      properties:
+        id:
+          type: integer
+          example: 301
+        userId:
+          type: integer
+          example: 1
+        createdDate:
+          type: string
+          format: date-time
+          example: "2025-01-20T14:22:10Z"
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        totalItems:
+          type: integer
+          example: 3
+        totalAmount:
+          type: number
+          format: float
+          example: 1057.00
+      required:
+        - id
+        - userId
+        - items
+        - totalAmount
+
+    AddToCartRequest:
+      type: object
+      properties:
+        bookId:
+          type: integer
+          example: 101
+        quantity:
+          type: integer
+          minimum: 1
+          default: 1
+          example: 2
+      required:
+        - bookId
+        - quantity
+
+    UpdateCartItemRequest:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          example: 3
+      required:
+        - quantity
+
+    Category:
+      type: object
+      description: Book Category / Genre taxonomy entity
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "Science Fiction"
+        description:
+          type: string
+          example: "Books featuring futuristic science, space exploration, and time travel."
+      required:
+        - id
+        - name
+
+    Book:
+      type: object
+      description: Book entity in the catalog
+      properties:
+        id:
+          type: integer
+          example: 101
+        title:
+          type: string
+          example: "The Art of Focus"
+        author:
+          type: string
+          example: "Arjun Patel"
+        price:
+          type: number
+          format: float
+          example: 399.00
+        category:
+          $ref: '#/components/schemas/Category'
+        categoryId:
+          type: integer
+          example: 1
+        publisher:
+          type: string
+          example: "Penguin India"
+        stock:
+          type: integer
+          minimum: 0
+          example: 45
+        description:
+          type: string
+          example: "Practical guide to mastering focus & boosting productivity every day."
+        format:
+          type: string
+          enum: [Paperback, Hardcover, eBook, Audiobook]
+          example: "Paperback"
+        language:
+          type: string
+          example: "English"
+        coverImageUrl:
+          type: string
+          format: uri
+          example: "https://images.example.com/books/art-of-focus.jpg"
+      required:
+        - id
+        - title
+        - author
+        - price
+        - publisher
+        - stock
+
+    ErrorResponse:
+      type: object
+      properties:
+        statusCode:
+          type: integer
+          example: 400
+        message:
+          type: string
+          example: "Invalid input or requested item out of stock"
+        error:
+          type: string
+          example: "Bad Request"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2025-01-20T15:00:00Z"
+      required:
+        - statusCode
+        - message

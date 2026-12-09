@@ -1,0 +1,1681 @@
+openapi: 3.0.3
+info:
+  title: Book Store E-Commerce API
+  description: |
+    Comprehensive OpenAPI 3.0 specification for the Book Store E-Commerce Application ("Book Worm").
+    
+    Includes full CRUD support for Users, Categories, Books, Carts, Cart Items, Orders, and Payments, as well as e-commerce flows:
+    - User Authentication & Management
+    - Catalog Browsing, Search & Filtering
+    - Shopping Cart Operations
+    - Checkout & Order Management
+    - Payment Processing & Order History
+  version: 1.0.0
+  contact:
+    name: Book Store API Support
+    email: support@bookworm.example.com
+
+servers:
+  - url: https://api.bookworm.example.com/v1
+    description: Production Server
+  - url: http://localhost:8080/v1
+    description: Local Development Server
+
+tags:
+  - name: Authentication & Users
+    description: User registration, login, and profile operations
+  - name: Categories
+    description: Book category taxonomy management and category filtering
+  - name: Books
+    description: Book catalog browsing, search, filtering, and CRUD management
+  - name: Cart
+    description: Shopping cart and cart item management
+  - name: Orders
+    description: Order placement, checkout, order history, and tracking
+  - name: Payments
+    description: Payment processing, transaction verification, and receipt generation
+
+paths:
+  # ============================================================================
+  # AUTHENTICATION & USERS
+  # ============================================================================
+  /auth/register:
+    post:
+      tags:
+        - Authentication & Users
+      summary: Register a new user
+      description: Creates a new customer account with name, email, and password.
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRegistrationRequest'
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/login:
+    post:
+      tags:
+        - Authentication & Users
+      summary: Authenticate user & get token
+      description: Logs in a user with email and password, returning a JWT token.
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserLoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /users/me:
+    get:
+      tags:
+        - Authentication & Users
+      summary: Get current logged-in user profile
+      operationId: getCurrentUser
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User profile retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    put:
+      tags:
+        - Authentication & Users
+      summary: Update current user profile
+      operationId: updateCurrentUser
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+      responses:
+        '200':
+          description: User profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /users:
+    get:
+      tags:
+        - Authentication & Users
+      summary: List all users (Admin only)
+      operationId: getAllUsers
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+                  pagination:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /users/{id}:
+    get:
+      tags:
+        - Authentication & Users
+      summary: Get user by ID (Admin or Self)
+      operationId: getUserById
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: User retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    delete:
+      tags:
+        - Authentication & Users
+      summary: Delete user by ID (Admin only)
+      operationId: deleteUserById
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '204':
+          description: User deleted successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================================
+  # CATEGORIES
+  # ============================================================================
+  /categories:
+    get:
+      tags:
+        - Categories
+      summary: List all categories
+      description: Returns all book categories (e.g. Fiction, Science Fiction, Mystery, Self-Help).
+      operationId: getAllCategories
+      responses:
+        '200':
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+
+    post:
+      tags:
+        - Categories
+      summary: Create a new category (Admin)
+      operationId: createCategory
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryCreateRequest'
+      responses:
+        '201':
+          description: Category created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /categories/{id}:
+    get:
+      tags:
+        - Categories
+      summary: Get category by ID
+      operationId: getCategoryById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 2
+      responses:
+        '200':
+          description: Category details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags:
+        - Categories
+      summary: Update category by ID (Admin)
+      operationId: updateCategory
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryCreateRequest'
+      responses:
+        '200':
+          description: Category updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    delete:
+      tags:
+        - Categories
+      summary: Delete category by ID (Admin)
+      operationId: deleteCategory
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 2
+      responses:
+        '204':
+          description: Category deleted successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /categories/{id}/books:
+    get:
+      tags:
+        - Categories
+        - Books
+      summary: Get books belonging to a specific category
+      operationId: getBooksByCategoryId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Category ID
+          schema:
+            type: integer
+            example: 1
+        - $ref: '#/components/parameters/PageQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: List of books in the specified category
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookListResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================================
+  # BOOKS (CATALOG, BROWSE, SEARCH, FILTER)
+  # ============================================================================
+  /books:
+    get:
+      tags:
+        - Books
+      summary: Browse, search, and filter books
+      description: |
+        Retrieves a paginated list of books with optional filters for keyword search (title, author, publisher), category, price range, and sorting.
+      operationId: getBooks
+      parameters:
+        - name: search
+          in: query
+          required: false
+          description: Keyword search across title, author, and publisher
+          schema:
+            type: string
+            example: "Focus"
+        - name: categoryId
+          in: query
+          required: false
+          description: Filter books by Category ID
+          schema:
+            type: integer
+            example: 1
+        - name: minPrice
+          in: query
+          required: false
+          description: Minimum book price
+          schema:
+            type: number
+            format: float
+            example: 100.00
+        - name: maxPrice
+          in: query
+          required: false
+          description: Maximum book price
+          schema:
+            type: number
+            format: float
+            example: 500.00
+        - name: inStock
+          in: query
+          required: false
+          description: Filter books that are currently in stock (stock > 0)
+          schema:
+            type: boolean
+            example: true
+        - name: sortBy
+          in: query
+          required: false
+          description: Sort field
+          schema:
+            type: string
+            enum: [relevance, price_asc, price_desc, title_asc, newest]
+            default: relevance
+        - $ref: '#/components/parameters/PageQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Paginated book list matching criteria
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+
+    post:
+      tags:
+        - Books
+      summary: Create a new book entry (Admin)
+      operationId: createBook
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookCreateRequest'
+      responses:
+        '201':
+          description: Book created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /books/{id}:
+    get:
+      tags:
+        - Books
+      summary: Get book details by ID
+      operationId: getBookById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 101
+      responses:
+        '200':
+          description: Detailed book information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags:
+        - Books
+      summary: Update book by ID (Admin)
+      operationId: updateBook
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 101
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookCreateRequest'
+      responses:
+        '200':
+          description: Book updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    delete:
+      tags:
+        - Books
+      summary: Delete book by ID (Admin)
+      operationId: deleteBook
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 101
+      responses:
+        '204':
+          description: Book deleted successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================================
+  # CART & CART ITEMS
+  # ============================================================================
+  /cart:
+    get:
+      tags:
+        - Cart
+      summary: View active user shopping cart
+      description: Retrieves the current user's active shopping cart along with all cart items and computed subtotal.
+      operationId: getCart
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Active cart details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    delete:
+      tags:
+        - Cart
+      summary: Clear all items from the cart
+      operationId: clearCart
+      security:
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Cart cleared successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /cart/items:
+    post:
+      tags:
+        - Cart
+      summary: Add book to cart
+      description: Adds a specified quantity of a book into the current user's cart. If the item already exists, updates the quantity.
+      operationId: addItemToCart
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddToCartRequest'
+      responses:
+        '200':
+          description: Book added/updated in cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '400':
+          description: Invalid request or insufficient book stock
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          description: Book not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cart/items/{itemId}:
+    put:
+      tags:
+        - Cart
+      summary: Update cart item quantity
+      operationId: updateCartItemQuantity
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          description: CartItem ID
+          schema:
+            type: integer
+            example: 10
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCartItemRequest'
+      responses:
+        '200':
+          description: Cart item quantity updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '400':
+          description: Invalid quantity or insufficient stock
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          description: Cart item not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+        - Cart
+      summary: Remove an item from the cart
+      operationId: removeCartItem
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          description: CartItem ID
+          schema:
+            type: integer
+            example: 10
+      responses:
+        '200':
+          description: Cart item removed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================================
+  # ORDERS & CHECKOUT
+  # ============================================================================
+  /orders/checkout:
+    post:
+      tags:
+        - Orders
+      summary: Checkout active cart and create order
+      description: |
+        Transforms the active cart into a confirmed order, calculates total amount, validates stock availability, and sets initial status to PENDING.
+      operationId: checkoutOrder
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+      responses:
+        '201':
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: Cart is empty or stock is insufficient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /orders:
+    get:
+      tags:
+        - Orders
+      summary: View order history
+      description: Retrieves the paginated order history for the authenticated user.
+      operationId: getOrderHistory
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter by order status
+          schema:
+            type: string
+            enum: [PENDING, PAID, PROCESSING, SHIPPED, DELIVERED, CANCELLED]
+        - $ref: '#/components/parameters/PageQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: User order history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    post:
+      tags:
+        - Orders
+      summary: Create an order directly (Direct Order / Admin)
+      operationId: createOrder
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectOrderCreateRequest'
+      responses:
+        '201':
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /orders/{id}:
+    get:
+      tags:
+        - Orders
+      summary: Get order details by ID
+      operationId: getOrderById
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 5001
+      responses:
+        '200':
+          description: Detailed order information with items and payment status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    patch:
+      tags:
+        - Orders
+      summary: Update order status (Admin / System)
+      operationId: updateOrderStatus
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 5001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderStatusUpdateRequest'
+      responses:
+        '200':
+          description: Order status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /orders/{id}/cancel:
+    post:
+      tags:
+        - Orders
+      summary: Cancel an order
+      operationId: cancelOrder
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 5001
+      responses:
+        '200':
+          description: Order cancelled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: Cannot cancel order in current status (e.g. already shipped)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================================
+  # PAYMENTS
+  # ============================================================================
+  /payments:
+    post:
+      tags:
+        - Payments
+      summary: Process payment for an order
+      description: Submits payment for an existing order using Credit Card, Debit Card, NetBanking, or UPI.
+      operationId: processPayment
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentRequest'
+      responses:
+        '201':
+          description: Payment processed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          description: Invalid payment data or order mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '402':
+          description: Payment failed / declined
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /payments/{id}:
+    get:
+      tags:
+        - Payments
+      summary: Get payment details by payment ID
+      operationId: getPaymentById
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 9001
+      responses:
+        '200':
+          description: Payment transaction details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /orders/{orderId}/payments:
+    get:
+      tags:
+        - Payments
+      summary: Get payment history for a specific order
+      operationId: getPaymentsByOrderId
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 5001
+      responses:
+        '200':
+          description: List of payment attempts and transactions for the order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+# ==============================================================================
+# COMPONENTS (SCHEMAS, RESPONSES, PARAMETERS, SECURITY)
+# ==============================================================================
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Enter JWT Bearer token for authorized requests
+
+  parameters:
+    PageQuery:
+      name: page
+      in: query
+      required: false
+      description: Page number (1-based index)
+      schema:
+        type: integer
+        default: 1
+        minimum: 1
+        example: 1
+
+    LimitQuery:
+      name: limit
+      in: query
+      required: false
+      description: Number of items per page
+      schema:
+        type: integer
+        default: 10
+        minimum: 1
+        maximum: 100
+        example: 10
+
+  responses:
+    BadRequestError:
+      description: Bad Request - Validation error or malformed payload
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnauthorizedError:
+      description: Unauthorized - Authentication token missing or invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ForbiddenError:
+      description: Forbidden - Insufficient permissions for this action
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFoundError:
+      description: Not Found - Requested resource does not exist
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    # --------------------------------------------------------------------------
+    # USER SCHEMAS
+    # --------------------------------------------------------------------------
+    User:
+      type: object
+      description: User / Member entity
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "John Doe"
+        email:
+          type: string
+          format: email
+          example: "john.doe@example.com"
+        role:
+          type: string
+          enum: [CUSTOMER, ADMIN]
+          example: "CUSTOMER"
+        createdDate:
+          type: string
+          format: date-time
+          example: "2025-01-15T10:30:00Z"
+      required:
+        - id
+        - name
+        - email
+
+    UserRegistrationRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "John Doe"
+        email:
+          type: string
+          format: email
+          example: "john.doe@example.com"
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: "SecureP@ss123"
+      required:
+        - name
+        - email
+        - password
+
+    UserLoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: "john.doe@example.com"
+        password:
+          type: string
+          format: password
+          example: "SecureP@ss123"
+      required:
+        - email
+        - password
+
+    UserUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "Johnathan Doe"
+        email:
+          type: string
+          format: email
+          example: "john.doe@example.com"
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: "NewP@ssw0rd456"
+
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        tokenType:
+          type: string
+          example: "Bearer"
+        expiresIn:
+          type: integer
+          description: Token validity duration in seconds
+          example: 86400
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+        - token
+        - tokenType
+        - user
+
+    # --------------------------------------------------------------------------
+    # CATEGORY SCHEMAS
+    # --------------------------------------------------------------------------
+    Category:
+      type: object
+      description: Book Category / Genre taxonomy entity
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "Science Fiction"
+        description:
+          type: string
+          example: "Books featuring futuristic science, space exploration, and time travel."
+      required:
+        - id
+        - name
+
+    CategoryCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "Science Fiction"
+        description:
+          type: string
+          example: "Books featuring futuristic science, space exploration, and time travel."
+      required:
+        - name
+
+    # --------------------------------------------------------------------------
+    # BOOK SCHEMAS
+    # --------------------------------------------------------------------------
+    Book:
+      type: object
+      description: Book entity in the catalog
+      properties:
+        id:
+          type: integer
+          example: 101
+        title:
+          type: string
+          example: "The Art of Focus"
+        author:
+          type: string
+          example: "Arjun Patel"
+        price:
+          type: number
+          format: float
+          example: 399.00
+        category:
+          $ref: '#/components/schemas/Category'
+        categoryId:
+          type: integer
+          example: 1
+        publisher:
+          type: string
+          example: "Penguin India"
+        stock:
+          type: integer
+          minimum: 0
+          example: 45
+        description:
+          type: string
+          example: "Practical guide to mastering focus & boosting productivity every day."
+        format:
+          type: string
+          enum: [Paperback, Hardcover, eBook, Audiobook]
+          example: "Paperback"
+        language:
+          type: string
+          example: "English"
+        coverImageUrl:
+          type: string
+          format: uri
+          example: "https://images.example.com/books/art-of-focus.jpg"
+      required:
+        - id
+        - title
+        - author
+        - price
+        - publisher
+        - stock
+
+    BookCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          example: "The Art of Focus"
+        author:
+          type: string
+          example: "Arjun Patel"
+        price:
+          type: number
+          format: float
+          minimum: 0.01
+          example: 399.00
+        categoryId:
+          type: integer
+          example: 1
+        publisher:
+          type: string
+          example: "Penguin India"
+        stock:
+          type: integer
+          minimum: 0
+          example: 45
+        description:
+          type: string
+          example: "Practical guide to mastering focus & boosting productivity every day."
+        format:
+          type: string
+          enum: [Paperback, Hardcover, eBook, Audiobook]
+          default: Paperback
+          example: "Paperback"
+        language:
+          type: string
+          default: English
+          example: "English"
+        coverImageUrl:
+          type: string
+          format: uri
+          example: "https://images.example.com/books/art-of-focus.jpg"
+      required:
+        - title
+        - author
+        - price
+        - categoryId
+        - publisher
+        - stock
+
+    BookListResponse:
+      type: object
+      properties:
+        books:
+          type: array
+          items:
+            $ref: '#/components/schemas/Book'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    # --------------------------------------------------------------------------
+    # CART & CART ITEM SCHEMAS
+    # --------------------------------------------------------------------------
+    Cart:
+      type: object
+      description: Cart entity
+      properties:
+        id:
+          type: integer
+          example: 301
+        userId:
+          type: integer
+          example: 1
+        createdDate:
+          type: string
+          format: date-time
+          example: "2025-01-20T14:22:10Z"
+      required:
+        - id
+        - userId
+        - createdDate
+
+    CartItem:
+      type: object
+      description: Individual item in a shopping cart
+      properties:
+        id:
+          type: integer
+          example: 10
+        cartId:
+          type: integer
+          example: 301
+        bookId:
+          type: integer
+          example: 101
+        book:
+          $ref: '#/components/schemas/Book'
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+        itemPrice:
+          type: number
+          format: float
+          example: 399.00
+        subTotal:
+          type: number
+          format: float
+          example: 798.00
+      required:
+        - id
+        - cartId
+        - bookId
+        - quantity
+
+    CartResponse:
+      type: object
+      description: Full cart response including items and calculated totals
+      properties:
+        id:
+          type: integer
+          example: 301
+        userId:
+          type: integer
+          example: 1
+        createdDate:
+          type: string
+          format: date-time
+          example: "2025-01-20T14:22:10Z"
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        totalItems:
+          type: integer
+          example: 3
+        totalAmount:
+          type: number
+          format: float
+          example: 1057.00
+      required:
+        - id
+        - userId
+        - items
+        - totalAmount
+
+    AddToCartRequest:
+      type: object
+      properties:
+        bookId:
+          type: integer
+          example: 101
+        quantity:
+          type: integer
+          minimum: 1
+          default: 1
+          example: 2
+      required:
+        - bookId
+        - quantity
+
+    UpdateCartItemRequest:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          example: 3
+      required:
+        - quantity
+
+    # --------------------------------------------------------------------------
+    # ORDER SCHEMAS
+    # --------------------------------------------------------------------------
+    OrderItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 801
+        bookId:
+          type: integer
+          example: 101
+        bookTitle:
+          type: string
+          example: "The Art of Focus"
+        unitPrice:
+          type: number
+          format: float
+          example: 399.00
+        quantity:
+          type: integer
+          example: 2
+        totalPrice:
+          type: number
+          format: float
+          example: 798.00
+      required:
+        - bookId
+        - unitPrice
+        - quantity
+        - totalPrice
+
+    Order:
+      type: object
+      description: Customer Order entity
+      properties:
+        id:
+          type: integer
+          example: 5001
+        userId:
+          type: integer
+          example: 1
+        totalAmount:
+          type: number
+          format: float
+          example: 1057.00
+        status:
+          type: string
+          enum: [PENDING, PAID, PROCESSING, SHIPPED, DELIVERED, CANCELLED]
+          example: "PAID"
+        orderDate:
+          type: string
+          format: date-time
+          example: "2025-01-20T15:00:00Z"
+        shippingAddress:
+          $ref: '#/components/schemas/Address'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        payment:
+          $ref: '#/components/schemas/Payment'
+      required:
+        - id
+        - userId
+        - totalAmount
+        - status
+        - orderDate
+
+    Address:
+      type: object
+      properties:
+        fullName:
+          type: string
+          example: "John Doe"
+        streetAddress:
+          type: string
+          example: "123 Library Lane, Apt 4B"
+        city:
+          type: string
+          example: "Mumbai"
+        state:
+          type: string
+          example: "Maharashtra"
+        pincode:
+          type: string
+          example: "400001"
+        country:
+          type: string
+          example: "India"
+        phone:
+          type: string
+          example: "+91 9876543210"
+      required:
+        - fullName
+        - streetAddress
+        - city
+        - state
+        - pincode
+        - country
+        - phone
+
+    CheckoutRequest:
+      type: object
+      description: Request payload for checking out cart items into an order
+      properties:
+        shippingAddress:
+          $ref: '#/components/schemas/Address'
+        notes:
+          type: string
+          example: "Please leave package with security if unavailable."
+      required:
+        - shippingAddress
+
+    DirectOrderCreateRequest:
+      type: object
+      properties:
+        userId:
+          type: integer
+          example: 1
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              bookId:
+                type: integer
+                example: 101
+              quantity:
+                type: integer
+                example: 1
+            required:
+              - bookId
+              - quantity
+        shippingAddress:
+          $ref: '#/components/schemas/Address'
+      required:
+        - userId
+        - items
+        - shippingAddress
+
+    OrderStatusUpdateRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [PENDING, PAID, PROCESSING, SHIPPED, DELIVERED, CANCELLED]
+          example: "SHIPPED"
+        trackingNumber:
+          type: string
+          example: "TRK-BW-987654321"
+      required:
+        - status
+
+    OrderListResponse:
+      type: object
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    # --------------------------------------------------------------------------
+    # PAYMENT SCHEMAS
+    # --------------------------------------------------------------------------
+    Payment:
+      type: object
+      description: Payment record entity
+      properties:
+        id:
+          type: integer
+          example: 9001
+        orderId:
+          type: integer
+          example: 5001
+        amount:
+          type: number
+          format: float
+          example: 1057.00
+        paymentType:
+          type: string
+          enum: [CREDIT_CARD, DEBIT_CARD, NET_BANKING, UPI, CASH_ON_DELIVERY]
+          example: "UPI"
+        status:
+          type: string
+          enum: [INITIATED, SUCCESS, FAILED, REFUNDED]
+          example: "SUCCESS"
+        transactionReference:
+          type: string
+          example: "TXN_UPI_202501201505321"
+        paymentDate:
+          type: string
+          format: date-time
+          example: "2025-01-20T15:05:32Z"
+      required:
+        - id
+        - orderId
+        - amount
+        - paymentType
+        - status
+
+    PaymentRequest:
+      type: object
+      properties:
+        orderId:
+          type: integer
+          example: 5001
+        amount:
+          type: number
+          format: float
+          example: 1057.00
+        paymentType:
+          type: string
+          enum: [CREDIT_CARD, DEBIT_CARD, NET_BANKING, UPI, CASH_ON_DELIVERY]
+          example: "UPI"
+        paymentDetails:
+          type: object
+          description: Gateway/Method specific details (e.g. UPI ID or Card Token)
+          properties:
+            upiId:
+              type: string
+              example: "user@okhdfcbank"
+            cardToken:
+              type: string
+              example: "tok_visa_4242424242424242"
+            bankCode:
+              type: string
+              example: "HDFC"
+      required:
+        - orderId
+        - amount
+        - paymentType
+
+    # --------------------------------------------------------------------------
+    # COMMON / UTILITY SCHEMAS
+    # --------------------------------------------------------------------------
+    PaginationMeta:
+      type: object
+      properties:
+        currentPage:
+          type: integer
+          example: 1
+        totalPages:
+          type: integer
+          example: 5
+        pageSize:
+          type: integer
+          example: 10
+        totalItems:
+          type: integer
+          example: 48
+      required:
+        - currentPage
+        - totalPages
+        - pageSize
+        - totalItems
+
+    ErrorResponse:
+      type: object
+      properties:
+        statusCode:
+          type: integer
+          example: 400
+        message:
+          type: string
+          example: "Invalid input or requested item out of stock"
+        error:
+          type: string
+          example: "Bad Request"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2025-01-20T15:00:00Z"
+      required:
+        - statusCode
+        - message

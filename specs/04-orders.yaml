@@ -1,0 +1,499 @@
+openapi: 3.0.3
+info:
+  title: Book Store - Orders & Checkout API
+  description: |
+    Independent API specification for Cart Checkout, Order Placement, Order History, Status Tracking, and Cancellation.
+  version: 1.0.0
+  contact:
+    name: Book Store API Support
+    email: support@bookworm.example.com
+
+servers:
+  - url: https://api.bookworm.example.com/v1
+    description: Production Server
+  - url: http://localhost:8080/v1
+    description: Local Development Server
+
+tags:
+  - name: Orders
+    description: Order placement, checkout, order history, and tracking
+
+paths:
+  /orders/checkout:
+    post:
+      tags:
+        - Orders
+      summary: Checkout active cart and create order
+      description: |
+        Transforms the active cart into a confirmed order, calculates total amount, validates stock availability, and sets initial status to PENDING.
+      operationId: checkoutOrder
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+      responses:
+        '201':
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: Cart is empty or stock is insufficient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /orders:
+    get:
+      tags:
+        - Orders
+      summary: View order history
+      description: Retrieves the paginated order history for the authenticated user.
+      operationId: getOrderHistory
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter by order status
+          schema:
+            type: string
+            enum: [PENDING, PAID, PROCESSING, SHIPPED, DELIVERED, CANCELLED]
+        - $ref: '#/components/parameters/PageQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: User order history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    post:
+      tags:
+        - Orders
+      summary: Create an order directly (Direct Order / Admin)
+      operationId: createOrder
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectOrderCreateRequest'
+      responses:
+        '201':
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /orders/{id}:
+    get:
+      tags:
+        - Orders
+      summary: Get order details by ID
+      operationId: getOrderById
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 5001
+      responses:
+        '200':
+          description: Detailed order information with items and payment status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    patch:
+      tags:
+        - Orders
+      summary: Update order status (Admin / System)
+      operationId: updateOrderStatus
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 5001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderStatusUpdateRequest'
+      responses:
+        '200':
+          description: Order status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /orders/{id}/cancel:
+    post:
+      tags:
+        - Orders
+      summary: Cancel an order
+      operationId: cancelOrder
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 5001
+      responses:
+        '200':
+          description: Order cancelled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: Cannot cancel order in current status (e.g. already shipped)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Enter JWT Bearer token for authorized requests
+
+  parameters:
+    PageQuery:
+      name: page
+      in: query
+      required: false
+      description: Page number (1-based index)
+      schema:
+        type: integer
+        default: 1
+        minimum: 1
+        example: 1
+
+    LimitQuery:
+      name: limit
+      in: query
+      required: false
+      description: Number of items per page
+      schema:
+        type: integer
+        default: 10
+        minimum: 1
+        maximum: 100
+        example: 10
+
+  responses:
+    BadRequestError:
+      description: Bad Request - Validation error or malformed payload
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnauthorizedError:
+      description: Unauthorized - Authentication token missing or invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ForbiddenError:
+      description: Forbidden - Insufficient permissions for this action
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFoundError:
+      description: Not Found - Requested resource does not exist
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    OrderItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 801
+        bookId:
+          type: integer
+          example: 101
+        bookTitle:
+          type: string
+          example: "The Art of Focus"
+        unitPrice:
+          type: number
+          format: float
+          example: 399.00
+        quantity:
+          type: integer
+          example: 2
+        totalPrice:
+          type: number
+          format: float
+          example: 798.00
+      required:
+        - bookId
+        - unitPrice
+        - quantity
+        - totalPrice
+
+    Order:
+      type: object
+      description: Customer Order entity
+      properties:
+        id:
+          type: integer
+          example: 5001
+        userId:
+          type: integer
+          example: 1
+        totalAmount:
+          type: number
+          format: float
+          example: 1057.00
+        status:
+          type: string
+          enum: [PENDING, PAID, PROCESSING, SHIPPED, DELIVERED, CANCELLED]
+          example: "PAID"
+        orderDate:
+          type: string
+          format: date-time
+          example: "2025-01-20T15:00:00Z"
+        shippingAddress:
+          $ref: '#/components/schemas/Address'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        payment:
+          $ref: '#/components/schemas/Payment'
+      required:
+        - id
+        - userId
+        - totalAmount
+        - status
+        - orderDate
+
+    Address:
+      type: object
+      properties:
+        fullName:
+          type: string
+          example: "John Doe"
+        streetAddress:
+          type: string
+          example: "123 Library Lane, Apt 4B"
+        city:
+          type: string
+          example: "Mumbai"
+        state:
+          type: string
+          example: "Maharashtra"
+        pincode:
+          type: string
+          example: "400001"
+        country:
+          type: string
+          example: "India"
+        phone:
+          type: string
+          example: "+91 9876543210"
+      required:
+        - fullName
+        - streetAddress
+        - city
+        - state
+        - pincode
+        - country
+        - phone
+
+    CheckoutRequest:
+      type: object
+      description: Request payload for checking out cart items into an order
+      properties:
+        shippingAddress:
+          $ref: '#/components/schemas/Address'
+        notes:
+          type: string
+          example: "Please leave package with security if unavailable."
+      required:
+        - shippingAddress
+
+    DirectOrderCreateRequest:
+      type: object
+      properties:
+        userId:
+          type: integer
+          example: 1
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              bookId:
+                type: integer
+                example: 101
+              quantity:
+                type: integer
+                example: 1
+            required:
+              - bookId
+              - quantity
+        shippingAddress:
+          $ref: '#/components/schemas/Address'
+      required:
+        - userId
+        - items
+        - shippingAddress
+
+    OrderStatusUpdateRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [PENDING, PAID, PROCESSING, SHIPPED, DELIVERED, CANCELLED]
+          example: "SHIPPED"
+        trackingNumber:
+          type: string
+          example: "TRK-BW-987654321"
+      required:
+        - status
+
+    OrderListResponse:
+      type: object
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    Payment:
+      type: object
+      description: Payment record entity
+      properties:
+        id:
+          type: integer
+          example: 9001
+        orderId:
+          type: integer
+          example: 5001
+        amount:
+          type: number
+          format: float
+          example: 1057.00
+        paymentType:
+          type: string
+          enum: [CREDIT_CARD, DEBIT_CARD, NET_BANKING, UPI, CASH_ON_DELIVERY]
+          example: "UPI"
+        status:
+          type: string
+          enum: [INITIATED, SUCCESS, FAILED, REFUNDED]
+          example: "SUCCESS"
+        transactionReference:
+          type: string
+          example: "TXN_UPI_202501201505321"
+        paymentDate:
+          type: string
+          format: date-time
+          example: "2025-01-20T15:05:32Z"
+      required:
+        - id
+        - orderId
+        - amount
+        - paymentType
+        - status
+
+    PaginationMeta:
+      type: object
+      properties:
+        currentPage:
+          type: integer
+          example: 1
+        totalPages:
+          type: integer
+          example: 5
+        pageSize:
+          type: integer
+          example: 10
+        totalItems:
+          type: integer
+          example: 48
+      required:
+        - currentPage
+        - totalPages
+        - pageSize
+        - totalItems
+
+    ErrorResponse:
+      type: object
+      properties:
+        statusCode:
+          type: integer
+          example: 400
+        message:
+          type: string
+          example: "Invalid input or order not found"
+        error:
+          type: string
+          example: "Bad Request"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2025-01-20T15:00:00Z"
+      required:
+        - statusCode
+        - message

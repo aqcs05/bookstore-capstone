@@ -1,0 +1,100 @@
+capstone/
+├── pom.xml                                          # Maven build configuration (Java 17, Spring Boot 3.3.0, SpringDoc 2.5)
+└── src/
+    └── main/
+        ├── resources/
+        │   ├── application.properties               # DB, Server context, JPA & Swagger UI configuration
+        │   ├── schema.sql                           # Full PostgreSQL DDL (Tables, Constraints, Indexes)
+        │   └── data.sql                             # Initial seed data for Users, Categories, Books, Carts
+        └── java/
+            └── com/
+                └── bookworm/
+                    ├── BookWormApplication.java     # Spring Boot Main Application Class
+                    │
+                    ├── config/
+                    │   └── OpenApiConfig.java       # Swagger / SpringDoc OpenAPI 3.0 configuration with BearerAuth
+                    │
+                    ├── entity/                      # JPA Entities & Enums
+                    │   ├── User.java & UserRole.java
+                    │   ├── Category.java
+                    │   ├── Book.java & BookFormat.java
+                    │   ├── Cart.java & CartItem.java
+                    │   ├── Order.java, OrderItem.java, OrderStatus.java & Address.java
+                    │   └── Payment.java, PaymentType.java & PaymentStatus.java
+                    │
+                    ├── dto/                         # Request & Response DTOs with Validation annotations
+                    │   ├── UserDto.java             # RegistrationRequest, LoginRequest, UpdateRequest, Response, AuthResponse
+                    │   ├── CategoryDto.java         # CreateRequest, Response
+                    │   ├── BookDto.java             # CreateRequest, Response, ListResponse
+                    │   ├── CartDto.java             # AddItemRequest, UpdateItemRequest, ItemResponse, Response
+                    │   ├── OrderDto.java            # CheckoutRequest, DirectCreateRequest, StatusUpdateRequest, Response, ListResponse
+                    │   ├── PaymentDto.java          # Request, Response, DetailsDto
+                    │   ├── PaginationMeta.java      # Pagination metadata DTO
+                    │   └── ErrorResponse.java       # Standardized error payload
+                    │
+                    ├── repository/                  # Spring Data JPA Repositories
+                    │   ├── UserRepository.java
+                    │   ├── CategoryRepository.java
+                    │   ├── BookRepository.java      # Dynamic multi-parameter search & filtering query
+                    │   ├── CartRepository.java
+                    │   ├── CartItemRepository.java
+                    │   ├── OrderRepository.java
+                    │   └── PaymentRepository.java
+                    │
+                    ├── exception/                   # Error Handling & Custom Exceptions
+                    │   ├── ResourceNotFoundException.java (404)
+                    │   ├── BadRequestException.java (400)
+                    │   ├── DuplicateResourceException.java (409)
+                    │   ├── UnauthorizedException.java (401)
+                    │   ├── ForbiddenException.java (403)
+                    │   ├── PaymentFailedException.java (402)
+                    │   └── GlobalExceptionHandler.java (@RestControllerAdvice)
+                    │
+                    ├── service/                     # Service Interfaces & Implementations
+                    │   ├── AuthService.java         -> impl/AuthServiceImpl.java
+                    │   ├── UserService.java         -> impl/UserServiceImpl.java
+                    │   ├── CategoryService.java     -> impl/CategoryServiceImpl.java
+                    │   ├── BookService.java         -> impl/BookServiceImpl.java
+                    │   ├── CartService.java         -> impl/CartServiceImpl.java
+                    │   ├── OrderService.java        -> impl/OrderServiceImpl.java
+                    │   └── PaymentService.java      -> impl/PaymentServiceImpl.java
+                    │
+                    └── controller/                  # REST API Controllers with OpenAPI annotations
+                        ├── AuthController.java      # /v1/auth/register, /v1/auth/login
+                        ├── UserController.java      # /v1/users/me, /v1/users, /v1/users/{id}
+                        ├── CategoryController.java  # /v1/categories, /v1/categories/{id}, /v1/categories/{id}/books
+                        ├── BookController.java      # /v1/books, /v1/books/{id} (Search, Filter, Sort, Pagination)
+                        ├── CartController.java      # /v1/cart, /v1/cart/items, /v1/cart/items/{itemId}
+                        ├── OrderController.java     # /v1/orders/checkout, /v1/orders, /v1/orders/{id}, /v1/orders/{id}/cancel
+                        └── PaymentController.java   # /v1/payments, /v1/payments/{id}, /v1/orders/{orderId}/payments
+
+Key Features Implemented
+Layered Architecture: Clear separation of concerns (Controller ➔ Service ➔ Repository ➔ Entity).
+Catalog Search & Filtering: Custom parameterized query in BookRepository supporting keyword search (title/author/publisher), category, price range, stock status, and dynamic sorting (price_asc, price_desc, title_asc, newest, relevance).
+Cart & Inventory Management: Automatic stock validation upon adding items to cart and atomic stock decrement during checkout in OrderServiceImpl. Automatic restock on order cancellation.
+Validation & Security: Standard Jakarta Validation constraints on all input DTOs, parameterized JPA queries, secure error masking with generic 500 error handling in GlobalExceptionHandler, and non-hardcoded environment configuration in application.properties.
+Interactive Swagger UI: Accessible at http://localhost:8080/v1/swagger-ui.html and OpenAPI JSON at http://localhost:8080/v1/api-docs.
+Running the Application
+# 1. Start PostgreSQL (e.g. via Docker or local service)
+# Target DB: jdbc:postgresql://localhost:5432/bookworm_db
+
+# 2. Build and run with Maven
+mvn spring-boot:run
+
+http://127.0.0.1:8080/v1/categories [GET]
+http://127.0.0.1:8080/v1/categories [POST]
+http://127.0.0.1:8080/v1/categories/{id} [GET]
+http://127.0.0.1:8080/v1/categories/{id} [PUT]
+http://127.0.0.1:8080/v1/categories/{id} [DELETE]
+
+git init
+
+git add .
+
+git commit -m "Initial Capstone Project"
+
+git branch -M main
+
+git remote add origin <github-url>
+
+git push -u origin main
