@@ -28,6 +28,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public UserDto.AuthResponse register(UserDto.RegistrationRequest request) {
+        log.info("Registering a user: {}", request.getName());
         if (userRepository.existsByEmail(request.getEmail().toLowerCase().trim())) {
             throw new DuplicateResourceException("Email '" + request.getEmail() + "' is already registered");
         }
